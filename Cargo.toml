@@ -6,30 +6,32 @@ edition = "2021"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-cortex-m = "0.7.2"
-rp2040-boot2 = { version = "0.2.0", optional = true }
-rp2040-hal = { version = "0.4.0"}
-cortex-m-rt = { version = "0.7", optional = true }
+cortex-m = "0.7"
+# rp2040-boot2 = { version = "0.3.0", optional = true }
+# rp2040-hal = { version = "0.11.0"}
+cortex-m-rt = { version = "0.7" }
 embedded-time = "0.12.0"
-usb-device= "0.2.8"
-rp-pico = "0.3"
-usbd-serial = "0.1.1"
-usbd-hid = "0.5.1"
+usb-device= "0.3.2"
+rp-pico = "0.9"
+usbd-serial = "0.2.2"
+usbd-hid = "0.8.1"
 futures = { version = "0.3", default-features = false, optional = true }
-mfrc522 = {path = "rfid-rs"}
-embedded-hal ="0.2.5"
-panic-halt= "0.2.0"
+embedded-hal ="1.0.0"
+panic-halt= "1.0.0"
+one-wire-bus = "0.1.1"
+ds18b20 = "0.1.1"
+heapless = "0.9.1"
 
 [dev-dependencies]
-panic-halt= "0.2.0"
-embedded-hal ="0.2.5"
-cortex-m-rtic = "0.6.0-rc.4"
+panic-halt= "1.0.0"
+embedded-hal ="1.0.0"
+cortex-m-rtic = "1.1"
 nb = "1.0"
 
-defmt = "0.2.0"
-defmt-rtt = "0.2.0"
+defmt = "1.0.0"
+defmt-rtt = "1.0.0"
 
 [features]
-default = ["boot2", "rt"]
-boot2 = ["rp2040-boot2"]
-rt = ["cortex-m-rt","rp2040-hal/rt"]
+# default = ["boot2", "rt"]
+# boot2 = ["rp2040-boot2"]
+# rt = ["cortex-m-rt","rp2040-hal/rt"]

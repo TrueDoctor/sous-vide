@@ -13,10 +13,12 @@
 #![no_main]
 
 use ds18b20::Ds18b20;
+use embedded_hal::digital::OutputPin;
 // The macro for our start-up function
 use rp_pico::{
     entry,
     hal::{
+        fugit::{self, ExtU32},
         gpio::{FunctionSioOutput, InOutPin},
         Clock,
     },
@@ -130,38 +132,20 @@ fn main() -> ! {
     // serial
     //     .write_fmt(format_args!("temp: {}\r", data.temperature))
     //     .unwrap();
+
+    let mut relay = pins
+        .gpio8
+        .into_push_pull_output_in_state(hal::gpio::PinState::Low);
+
     let mut sensor = None;
-    if let Some((device_address, state)) =
-        one_wire_bus.device_search(None, false, &mut delay).unwrap()
-    {
-        // serial.write_fmt(format_args!("Device at {:?} \r\n", device_address));
-        let _ = serial.write(b"found_device!\r\n");
-        // search_state = Some(state);
-        let mut text: String<64> = String::new();
-        writeln!(&mut text, "device_addr: {:?}", device_address).unwrap();
-        let _ = serial.write(text.as_bytes());
-
-        if device_address.family_code() != ds18b20::FAMILY_CODE {
-            // skip other devices
-            panic!();
-        }
-        // // You will generally create the sensor once, and save it for later
-        sensor = Some(Ds18b20::new::<String<64>>(device_address).unwrap());
-        let _ = serial.write(b"found_device!\r\n");
-
-        // // contains the read temperature, as well as config info such as the resolution used
-        // let sensor_data = sensor.read_data(&mut one_wire_bus, &mut delay).unwrap();
-
-        // serial.write_fmt(format_args!(
-        //     "Device at {:?} is {}°C",
-        //     device_address, sensor_data.temperature
-        // ));
-    }
-
     let mut said_hello = false;
-    // let mut search_state = None;
+    let mut search_state = None;
+    let mut temp = 0.;
+
+    watchdog.start(4_000_000u32.micros());
     // let devices = one_wire_bus.devices(false, &mut delay).count();
     loop {
+        watchdog.feed();
         // A welcome message at the beginning
         if !said_hello && timer.get_counter().ticks() >= 2_000_000 {
             said_hello = true;
@@ -177,16 +161,45 @@ fn main() -> ! {
             // bytes not transferred yet don't get lost.
             let _ = serial.write(text.as_bytes());
         }
+        if sensor.is_none() {
+            if let Some((device_address, _)) = one_wire_bus
+                .device_search(search_state, false, &mut delay)
+                .unwrap()
+            {
+                let _ = serial.write(b"found_device!\r\n");
+                // search_state = Some(state);
+                let mut text: String<64> = String::new();
+                writeln!(&mut text, "device_addr: {:?}", device_address).unwrap();
+                let _ = serial.write(text.as_bytes());
+
+                if device_address.family_code() != ds18b20::FAMILY_CODE {
+                    // skip other devices
+                    continue;
+                }
+                // // You will generally create the sensor once, and save it for later
+                sensor = Some(Ds18b20::new::<String<64>>(device_address).unwrap());
+                let _ = serial.write(b"found_device!\r\n");
+            }
+        }
+
         // serial.write_fmt(format_args!("found 0 devices\r\n"));
         // serial.write_fmt(format_args!("found {:?} devices\r\n", devices));
 
         if let Some(sensor) = &sensor {
             sensor.start_temp_measurement(&mut one_wire_bus, &mut delay);
             let sensor_data = sensor.read_data(&mut one_wire_bus, &mut delay).unwrap();
-            let mut text: String<64> = String::new();
-            write!(&mut text, "Temp {:.2}°C\r\n", sensor_data.temperature);
-            let _ = serial.write(text.as_bytes());
+            // let mut text: String<64> = String::new();
+            temp = sensor_data.temperature;
+            // write!(&mut text, "Temp {:.2}°C\r", sensor_data.temperature);
+            // let _ = serial.write(text.as_bytes());
         }
+
+        if temp <= 54. {
+            relay.set_high();
+        } else {
+            relay.set_low();
+        }
+        delay.delay_ms(50);
 
         // if let Some((device_address, state)) = one_wire_bus
         //     .device_search(search_state.as_ref(), false, &mut delay)

@@ -12,8 +12,11 @@
 #![no_std]
 #![no_main]
 
+use defmt::*;
+use defmt_rtt as _;
 use ds18b20::Ds18b20;
 use embedded_hal::digital::OutputPin;
+use panic_probe as _;
 // The macro for our start-up function
 use rp_pico::{
     entry,
@@ -26,7 +29,6 @@ use rp_pico::{
 
 // Ensure we halt the program on panic (if we don't mention this crate it won't
 // be linked)
-use panic_halt as _;
 
 // A shorter alias for the Peripheral Access Crate, which provides low-level
 // register access
@@ -78,7 +80,7 @@ fn main() -> ! {
     .unwrap();
 
     let timer = hal::Timer::new(pac.TIMER, &mut pac.RESETS, &clocks);
-
+    info!("hallo");
     let sio = hal::Sio::new(pac.SIO);
     let pins = rp_pico::Pins::new(
         pac.IO_BANK0,
@@ -145,6 +147,8 @@ fn main() -> ! {
     watchdog.start(4_000_000u32.micros());
     // let devices = one_wire_bus.devices(false, &mut delay).count();
     loop {
+        info!("hallo");
+        // error!("w");
         watchdog.feed();
         // A welcome message at the beginning
         if !said_hello && timer.get_counter().ticks() >= 2_000_000 {

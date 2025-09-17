@@ -1,5 +1,5 @@
 [package]
-name = "bay_watch"
+name = "sous-vide"
 version = "0.1.0"
 edition = "2021"
 
@@ -17,10 +17,13 @@ usbd-serial = "0.2.2"
 usbd-hid = "0.8.1"
 futures = { version = "0.3", default-features = false, optional = true }
 embedded-hal ="1.0.0"
-panic-halt= "1.0.0"
+# panic-halt= "1.0.0"
+panic-probe={version="1",features=["print-defmt"]}
 one-wire-bus = "0.1.1"
 ds18b20 = "0.1.1"
 heapless = "0.9.1"
+defmt = "1.0.0"
+defmt-rtt = "1.0.0"
 
 [dev-dependencies]
 panic-halt= "1.0.0"

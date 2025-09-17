@@ -30,14 +30,15 @@ rustflags = [
     "-C", "link-arg=--nmagic",
     "-C", "link-arg=-Tlink.x",
     "-C", "inline-threshold=5",
+    "-C", "link-arg=-Tdefmt.x",
     "-C", "no-vectorize-loops",
 ]
 
 # This runner will make a UF2 file and then copy it to a mounted RP2040 in USB
 # Bootloader mode:
 # runner = "sudo elf2uf2-rs -d"
-runner = "sudo picotool load -v -x -t elf"
+# runner = "sudo picotool load -v -x -t elf"
 
 # This runner will find a supported SWD debug probe and flash your RP2040 over
 # SWD:
-# runner = "probe-run --chip RP2040"
+runner = "probe-rs run --chip RP2040 --protocol swd"

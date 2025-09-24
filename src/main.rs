@@ -11,20 +11,31 @@
 
 #![no_std]
 #![no_main]
-
+use core::fmt;
 use defmt::*;
 use defmt_rtt as _;
 use ds18b20::Ds18b20;
+use embedded_graphics::{
+    mono_font::{
+        ascii::{FONT_10X20, FONT_6X10},
+        MonoTextStyleBuilder,
+    },
+    pixelcolor::BinaryColor,
+    prelude::Point,
+    text::{Baseline, Text},
+    Drawable,
+};
 use embedded_hal::digital::OutputPin;
 use panic_probe as _;
 // The macro for our start-up function
 use rp_pico::{
     entry,
     hal::{
-        fugit::{self, ExtU32},
-        gpio::{FunctionSioOutput, InOutPin},
+        fugit::{self, ExtU32, RateExtU32},
+        gpio::{FunctionI2C, FunctionSioOutput, InOutPin, Pin},
         Clock,
     },
+    pac::I2C0,
 };
 
 // Ensure we halt the program on panic (if we don't mention this crate it won't
@@ -37,9 +48,13 @@ use rp_pico::hal::pac;
 // A shorter alias for the Hardware Abstraction Layer, which provides
 // higher-level drivers.
 use rp_pico::hal;
+use ssd1306::{
+    mode::DisplayConfig, prelude::DisplayRotation, size::DisplaySize128x64, I2CDisplayInterface,
+    Ssd1306,
+};
 
 // USB Device support
-use core::fmt::Write;
+use core::fmt::Write as _;
 use usb_device::{class_prelude::*, prelude::*};
 
 // USB Communications Class Device support
@@ -146,8 +161,53 @@ fn main() -> ! {
 
     watchdog.start(4_000_000u32.micros());
     // let devices = one_wire_bus.devices(false, &mut delay).count();
+    let sda_pin: Pin<_, FunctionI2C, _> = pins.gpio6.reconfigure();
+    let scl_pin: Pin<_, FunctionI2C, _> = pins.gpio7.reconfigure();
+
+    // Create the I²C drive, using the two pre-configured pins. This will fail
+    // at compile time if the pins are in the wrong mode, or if this I²C
+    // peripheral isn't available on these pins!
+    let i2c = hal::I2C::i2c1(
+        pac.I2C1,
+        sda_pin,
+        scl_pin, // Try `not_an_scl_pin` here
+        400u32.kHz(),
+        &mut pac.RESETS,
+        &clocks.system_clock,
+    );
+    let interface = I2CDisplayInterface::new(i2c);
+    let mut display = Ssd1306::new(interface, DisplaySize128x64, DisplayRotation::Rotate180)
+        .into_buffered_graphics_mode();
+    display.init().unwrap();
+
+    let text_style = MonoTextStyleBuilder::new()
+        .font(&FONT_10X20)
+        .text_color(BinaryColor::On)
+        .build();
+
+    Text::with_baseline("Hello world!", Point::zero(), text_style, Baseline::Top)
+        .draw(&mut display)
+        .unwrap();
+
+    Text::with_baseline("Hello Rust!", Point::new(0, 16), text_style, Baseline::Top)
+        .draw(&mut display)
+        .unwrap();
+
+    // display.clear_buffer();
+    display.flush().unwrap();
+    // let mut display = display.into_terminal_mode();
     loop {
+        // display.clear().unwrap();
         info!("hallo");
+
+        // for c in 65..91 {
+        //     let _ = display.write_str(unsafe { core::str::from_utf8_unchecked(&[c]) });
+        // }
+        // let _ = display.write_str(unsafe { core::str::from_utf8_unchecked("time".as_bytes()) });
+
+        // The `write!()` macro is also supported
+        // core::write!(display, "Hello, {}", "g");
+        // display.write_fmt(format_args!("Hallo {}", "world"));
         // error!("w");
         watchdog.feed();
         // A welcome message at the beginning
@@ -158,6 +218,7 @@ fn main() -> ! {
             let time = timer.get_counter().ticks();
             let mut text: String<64> = String::new();
             writeln!(&mut text, "Current timer ticks: {}", time).unwrap();
+            // let _ = display.write_str(unsafe { core::str::from_utf8_unchecked("time".as_bytes()) });
 
             // This only works reliably because the number of bytes written to
             // the serial port is smaller than the buffers available to the USB
@@ -194,11 +255,19 @@ fn main() -> ! {
             let sensor_data = sensor.read_data(&mut one_wire_bus, &mut delay).unwrap();
             // let mut text: String<64> = String::new();
             temp = sensor_data.temperature;
+            display.clear_buffer();
+
+            let mut text: String<64> = String::new();
+            writeln!(&mut text, "temp: {:.2?}", temp).unwrap();
+            Text::with_baseline(&text, Point::new(0, 32), text_style, Baseline::Middle)
+                .draw(&mut display)
+                .unwrap();
+            display.flush().unwrap();
             // write!(&mut text, "Temp {:.2}°C\r", sensor_data.temperature);
             // let _ = serial.write(text.as_bytes());
         }
 
-        if temp <= 54. {
+        if temp <= 58. {
             relay.set_high();
         } else {
             relay.set_low();
